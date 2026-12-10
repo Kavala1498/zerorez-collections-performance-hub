@@ -99,11 +99,14 @@ export function AccountEditForm({ account, onClose }: Props) {
         </label>
       </div>
 
-      {error ? <p className="form-error">{error}</p> : null}
+      {error ? <p className="msg err">{error}</p> : null}
 
-      <div className="account-edit-actions">
-        <button type="button" className="pri" disabled={pending} onClick={() => void onSave()}>
+      <div className="acts">
+        <button type="button" className="btn" disabled={pending} onClick={() => void onSave()}>
           {pending ? 'Saving…' : 'Save changes'}
+        </button>
+        <button type="button" className="btn ghost" disabled={pending} onClick={onClose}>
+          Cancel
         </button>
       </div>
     </div>

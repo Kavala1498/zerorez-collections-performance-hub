@@ -10,7 +10,8 @@ alwaysApply: true
 - Language: Strict TypeScript across the repo. UI copy in English; code, identifiers, and commits in English.
 - No Google Sheets, googleapis, Workspace OAuth, or backend required. Excel is parsed in the browser; state persists in IndexedDB.
 - Delinquency stages and insights are calculated only with packages/shared functions.
-- Stage windows: 0–14, 15–29, 30–48, 49–63, 64+.
+- Stage windows: 1–15, 16–30, 31–45, 46–60, 61+ (Over 60). Critical = Stage 5 (61+). Day 0 = null stage.
+- Stage source: cutoff_date − service_date (not Aging bucket / Dash board2.0).
 - Do not log or print customer PII. Do not commit credentials or real Excel files.
 - Every new business rule ships with a Vitest test.
-- Design: follow reference/zerorez-crm.html (colors, hierarchy, copy). Light/dark themes.
+- Design: follow docs/reference Collections-Hub-Prototype (colors, hierarchy, copy). Dark default; `zr-theme` localStorage.

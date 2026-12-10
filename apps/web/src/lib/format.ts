@@ -1,4 +1,4 @@
-/** Money with cents (en-US style, matching reference). */
+/** Money with cents (en-US style). */
 export function formatMoney(n: number): string {
   return (
     '$' +
@@ -33,4 +33,33 @@ export function segmentLabel(seg: 'all' | 'C' | 'R'): string {
 
 export function accountSegmentLabel(seg: 'C' | 'R'): string {
   return seg === 'C' ? 'Commercial' : 'Residential';
+}
+
+/** Never show "1 accounts". */
+export function pluralizeAccounts(n: number): string {
+  return `${n} account${n === 1 ? '' : 's'}`;
+}
+
+/** Format an ISO date (YYYY-MM-DD) for display, e.g. 7 December 2026. */
+export function formatCutoffLong(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+/** Prefer cutoff date; fall back to uploaded_at calendar day. */
+export function snapshotLabel(
+  cutoffDate: string | null | undefined,
+  uploadedAt: string | null | undefined,
+  index: number,
+  isLatest: boolean,
+): string {
+  const date = cutoffDate || (uploadedAt ? uploadedAt.slice(0, 10) : null);
+  const base = date || `Snapshot ${index + 1}`;
+  return isLatest ? `${base} · Latest` : base;
 }

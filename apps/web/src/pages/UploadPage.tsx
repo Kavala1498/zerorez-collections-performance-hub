@@ -25,6 +25,7 @@ export function UploadPage() {
   const [pin, setPin] = useState(loadStoredPin);
   const [pending, setPending] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [toastKind, setToastKind] = useState<'ok' | 'err'>('ok');
 
   const uploads = [...state.uploads].sort((a, b) =>
     b.uploaded_at.localeCompare(a.uploaded_at),
@@ -37,8 +38,9 @@ export function UploadPage() {
     setStageMode(latest.stage_mode);
   }, [latest?.id, latest?.cutoff_date, latest?.stage_mode]);
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, kind: 'ok' | 'err' = 'ok') => {
     setToast(msg);
+    setToastKind(kind);
     setTimeout(() => setToast(null), 3200);
   };
 
@@ -46,7 +48,7 @@ export function UploadPage() {
     e.preventDefault();
     if (!file || pending) return;
     if (uploadPinRequired && !pin.trim()) {
-      showToast('Upload PIN is required');
+      showToast('Upload PIN is required', 'err');
       return;
     }
     setPending(true);
@@ -63,7 +65,7 @@ export function UploadPage() {
       );
       setFile(null);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Upload failed');
+      showToast(err instanceof Error ? err.message : 'Upload failed', 'err');
     } finally {
       setPending(false);
     }
@@ -79,7 +81,7 @@ export function UploadPage() {
         pin: pin.trim() || undefined,
       });
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not update cutoff');
+      showToast(err instanceof Error ? err.message : 'Could not update cutoff', 'err');
     }
   };
 
@@ -93,13 +95,13 @@ export function UploadPage() {
         pin: pin.trim() || undefined,
       });
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not update stage mode');
+      showToast(err instanceof Error ? err.message : 'Could not update stage mode', 'err');
     }
   };
 
   const onClear = async () => {
     if (uploadPinRequired && !pin.trim()) {
-      showToast('Upload PIN is required to clear the shared snapshot');
+      showToast('Upload PIN is required to clear the shared snapshot', 'err');
       return;
     }
     try {
@@ -109,13 +111,13 @@ export function UploadPage() {
       setStageMode('date');
       showToast('Cleared shared snapshot');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not clear data');
+      showToast(err instanceof Error ? err.message : 'Could not clear data', 'err');
     }
   };
 
   if (!ready) {
     return (
-      <div className="card">
+      <div className="sec">
         <p>Loading shared snapshot…</p>
       </div>
     );
@@ -123,26 +125,32 @@ export function UploadPage() {
 
   return (
     <>
-      <div className="card">
+      <div className="sec">
         <h2>Upload the collections Excel file</h2>
-        <form onSubmit={onSubmit}>
+        <form onSubmit={(e) => void onSubmit(e)}>
           <div className="drop">
             <b>Choose your .xlsx file</b>
-            <span>
+            <p>
               The tabs for the 14 bases are read (Residential and Commercial tables); all other
-              tabs are ignored with a warning. The file is parsed in your browser, then the
-              processed snapshot is saved to the shared store so every viewer sees the same data.
+              tabs are ignored with a warning. The file is processed in your browser, then the
+              result is saved so every viewer sees the same data.
+            </p>
+            <label className="btn ghost">
+              <input
+                type="file"
+                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                hidden
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+              Select file
+            </label>
+            <span style={{ marginLeft: 12, fontWeight: 600 }}>
+              {file ? file.name : 'No file selected'}
             </span>
-            <input
-              type="file"
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-            {file ? <span>Selected: {file.name}</span> : null}
           </div>
 
-          <div className="opts">
-            <label className="field">
+          <div className="fgrid">
+            <label>
               Cutoff date
               <input
                 type="date"
@@ -151,7 +159,7 @@ export function UploadPage() {
                 required
               />
             </label>
-            <label className="field">
+            <label>
               How to calculate the stage
               <select
                 value={stageMode}
@@ -161,7 +169,7 @@ export function UploadPage() {
                 <option value="label">Use the Aging bucket column</option>
               </select>
             </label>
-            <label className="field">
+            <label>
               Upload PIN{uploadPinRequired ? '' : ' (optional)'}
               <input
                 type="password"
@@ -173,55 +181,58 @@ export function UploadPage() {
             </label>
           </div>
 
-          <p className="hint">
-            By service date, using dashboard ranges: 0–14, 15–29, 30–48, 49–63 and over 63 days
-            before the cutoff date.
+          <div className="note" style={{ margin: 0 }}>
+            By service date, using the dashboard ranges: 1–15, 16–30, 31–45, 46–60 and over 60
+            days before the cutoff date.
             {fromServer
               ? ' Source of truth: shared API snapshot (IndexedDB is cache only).'
               : ' API unreachable — showing local cache if any.'}
-          </p>
+          </div>
 
-          <div style={{ marginTop: 14, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button className="pri" type="submit" disabled={!file || pending}>
+          <div className="acts">
+            <button className="btn" type="submit" disabled={!file || pending}>
               {pending ? 'Processing…' : 'Upload file'}
             </button>
             {uploads.length > 0 ? (
-              <button type="button" onClick={() => void onClear()}>
+              <button className="btn ghost" type="button" onClick={() => void onClear()}>
                 Clear shared data
               </button>
             ) : null}
-            <Link to="/" className="hint" style={{ alignSelf: 'center' }}>
-              Back to dashboard
-            </Link>
+            <Link to="/">Back to dashboard</Link>
           </div>
         </form>
       </div>
 
-      <div className="card">
+      <div className="sec">
         <h2>Upload history</h2>
+        <div className="sub" style={{ marginBottom: 14 }}>
+          Previous uploads, newest first
+        </div>
         {uploads.length === 0 ? (
           <p className="hint">No uploads yet. When you upload an Excel file, it will appear here.</p>
         ) : (
-          <div className="wrap">
-            <table className="data" style={{ minWidth: 720 }}>
+          <div className="tw">
+            <table className="at">
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left' }}>File</th>
+                  <th>File</th>
                   <th>Cutoff</th>
                   <th>Mode</th>
-                  <th>Read</th>
-                  <th>Loaded</th>
+                  <th className="num">Read</th>
+                  <th className="num">Loaded</th>
                   <th>Uploaded</th>
                 </tr>
               </thead>
               <tbody>
                 {uploads.map((u) => (
-                  <tr key={u.id} style={{ cursor: 'default' }}>
-                    <td className="n">{u.filename}</td>
+                  <tr key={u.id}>
+                    <td>
+                      <b>{u.filename}</b>
+                    </td>
                     <td>{u.cutoff_date}</td>
                     <td>{u.stage_mode === 'date' ? 'Date' : 'Aging'}</td>
-                    <td>{u.rows_read}</td>
-                    <td>{u.rows_loaded}</td>
+                    <td className="num">{u.rows_read}</td>
+                    <td className="num">{u.rows_loaded}</td>
                     <td>{new Date(u.uploaded_at).toLocaleString('en-US')}</td>
                   </tr>
                 ))}
@@ -230,15 +241,15 @@ export function UploadPage() {
           </div>
         )}
         {latest ? (
-          <p className="hint">
-            Latest: {latest.filename} · cutoff {latest.cutoff_date}
+          <div className="note">
+            Latest: {latest.filename}
             {latest.warnings.length ? ` · ${latest.warnings.length} warning(s)` : ''}
-          </p>
+          </div>
         ) : null}
       </div>
 
       {toast ? (
-        <div className="toast" role="status">
+        <div className={`toast msg ${toastKind}`} role="status">
           {toast}
         </div>
       ) : null}

@@ -1,6 +1,6 @@
 # Zerorez Collections Performance Hub
 
-AR collections dashboard: upload an accounts-receivable Excel workbook in the browser, persist a **shared snapshot** (Postgres), and let every viewer see the same portfolio KPIs, sidebar totals, and charts for all 14 bases. **No Google Sheets, no Workspace OAuth.**
+AR collections dashboard: upload an accounts-receivable Excel workbook in the browser, persist a **shared snapshot** (Postgres), and let every viewer see the same portfolio KPIs, base pages, and charts for all 14 bases. **No Google Sheets, no Workspace OAuth.**
 
 ## Monorepo layout
 
@@ -21,17 +21,19 @@ Managed with **pnpm workspaces**. Shared business logic lives in `@zerorez/share
 3. Residential + Commercial tables are parsed in the browser (`exceljs` via `@zerorez/shared`).
 4. Pick a **cutoff date**, stage mode, and (if configured) **Upload PIN**.
 5. The processed snapshot (`accounts` + `cutoffDate` + `stageMode` + `uploadedAt` + filename/warnings + trend uploads) is `POST`ed to `/api/snapshots`.
-6. On load, the app `GET`s `/api/snapshots/latest` and renders dashboard / sidebar / charts for all viewers. IndexedDB is an optional offline cache only — the API is the source of truth.
+6. On load, the app `GET`s `/api/snapshots/latest` and renders Overview / base pages / charts for all viewers. IndexedDB is an optional offline cache only — the API is the source of truth.
 
 ### Stage windows
 
-| Stage | Days past due |
-|-------|----------------|
-| 1 | 0–14 |
-| 2 | 15–29 |
-| 3 | 30–48 |
-| 4 | 49–63 |
-| 5 | 64+ (Over 63 DPD) |
+Stage = cutoff date − service date. Day 0 and below are not past due. **Critical = Stage 5 (61+).**
+
+| Stage | Days past due | Label |
+|-------|----------------|-------|
+| 1 | 1–15 | 1–15 DPD |
+| 2 | 16–30 | 16–30 DPD |
+| 3 | 31–45 | 31–45 DPD |
+| 4 | 46–60 | 46–60 DPD |
+| 5 | 61+ | Over 60 DPD |
 
 ### API
 

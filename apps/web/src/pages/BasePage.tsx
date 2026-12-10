@@ -1,21 +1,16 @@
 import {
   getBaseAnalytics,
   getCriticalStageAlerts,
-  getTrends,
   listBaseAccounts,
   type AccountWithStage,
-  type StageBucket,
 } from '@zerorez/shared';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { AccountEditForm } from '../components/AccountEditForm';
 import { AlertsBanner } from '../components/AlertsBanner';
 import { InsightsCard } from '../components/InsightsCard';
-import { KpiCards } from '../components/KpiCards';
 import { QueryState } from '../components/QueryState';
-import { SegmentToggle } from '../components/SegmentToggle';
-import { StageStack } from '../components/StageStack';
-import { TrendsChart } from '../components/TrendsChart';
+import { SegmentStageBars, StageStack } from '../components/StageStack';
 import { useData } from '../data/DataContext';
 import { useSegment } from '../hooks/useSegment';
 import {
@@ -23,46 +18,12 @@ import {
   formatMoney,
   formatMoney0,
   formatPercent,
+  pluralizeAccounts,
 } from '../lib/format';
-
-function SegmentBars({
-  title,
-  overdueAmount,
-  overdueAccounts,
-  stages,
-}: {
-  title: string;
-  overdueAmount: number;
-  overdueAccounts: number;
-  stages: StageBucket[];
-}) {
-  const mx = Math.max(...stages.map((x) => x.amount), 1);
-  return (
-    <div className="card">
-      <h2>
-        {title} · {formatMoney0(overdueAmount)}{' '}
-        <span className="pill">{overdueAccounts} accounts</span>
-      </h2>
-      {stages.map((x) => (
-        <div className="row" key={x.id}>
-          <span>{x.label}</span>
-          <span
-            className="b"
-            style={{ width: `${(x.amount / mx) * 50}%`, background: x.color }}
-          />
-          <span className="v">
-            {formatMoney0(x.amount)} · {x.accounts}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export function BasePage() {
   const { id = '' } = useParams();
-  const [segment, setSegment] = useSegment();
-  const navigate = useNavigate();
+  const [segment] = useSegment();
   const { state, ready, revision } = useData();
   const baseId = decodeURIComponent(id);
   const [editing, setEditing] = useState<AccountWithStage | null>(null);
@@ -70,15 +31,13 @@ export function BasePage() {
 
   let data = null;
   let accountsList: AccountWithStage[] = [];
-  let trends = null;
   let alerts = null;
   let loadError: Error | null = null;
 
   if (ready && baseId) {
     try {
       data = getBaseAnalytics(state, baseId, segment);
-      accountsList = listBaseAccounts(state, baseId, 'all').accounts;
-      trends = getTrends(state, segment, baseId);
+      accountsList = listBaseAccounts(state, baseId, segment).accounts;
       alerts = getCriticalStageAlerts(state, segment, baseId);
     } catch (err) {
       loadError = err instanceof Error ? err : new Error('Failed to load base');
@@ -86,7 +45,7 @@ export function BasePage() {
   }
 
   const openAccounts = accountsList.filter((a) => a.stage != null);
-  const topAccounts = openAccounts.slice(0, 15);
+  const topAccounts = openAccounts.slice(0, 10);
 
   const isEmpty =
     !!data && data.kpis.overdueAccounts === 0 && data.kpis.overdueAmount === 0 && !data.cutoffDate;
@@ -102,83 +61,84 @@ export function BasePage() {
     >
       {data ? (
         <>
-          <div className="bar">
-            <h2 style={{ margin: 0, fontSize: 20 }}>{data.base.id}</h2>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-              <SegmentToggle value={segment} onChange={setSegment} />
-              <span className="pill">
-                Rank {data.kpis.rank} of {data.kpis.baseCount} by past-due amount
-              </span>
+          <AlertsBanner data={alerts ?? undefined} hideBase />
+
+          <div className="kpis">
+            <div className="kpi">
+              <div className="l">Past-due amount</div>
+              <div className="v">{formatMoney0(data.kpis.overdueAmount)}</div>
+              <div className="n">
+                Rank {data.kpis.rank} of {data.kpis.baseCount}
+              </div>
+            </div>
+            <div className="kpi">
+              <div className="l">Past-due accounts</div>
+              <div className="v">{data.kpis.overdueAccounts}</div>
+              <div className="n">&nbsp;</div>
+            </div>
+            <div className="kpi">
+              <div className="l">Average per account</div>
+              <div className="v">{formatMoney0(data.kpis.averagePerAccount)}</div>
+              <div className="n">&nbsp;</div>
+            </div>
+            <div className="kpi">
+              <div className="l">Share of company total</div>
+              <div className="v">{formatPercent(data.kpis.companyShare)}</div>
+              <div className="n">&nbsp;</div>
+            </div>
+            <div className="kpi alert">
+              <div className="l">61+ days</div>
+              <div className="v">{formatMoney0(data.kpis.over45Amount)}</div>
+              <div className="n">{formatPercent(data.kpis.over45Share)} of this base</div>
             </div>
           </div>
 
-          <AlertsBanner data={alerts ?? undefined} hideBase />
+          <InsightsCard title={`Insights for ${data.base.name}`} insights={data.insights} />
 
-          <KpiCards
-            items={[
-              {
-                label: 'Past-due amount',
-                value: formatMoney0(data.kpis.overdueAmount),
-              },
-              {
-                label: 'Past-due accounts',
-                value: String(data.kpis.overdueAccounts),
-              },
-              {
-                label: 'Average per account',
-                value: formatMoney0(data.kpis.averagePerAccount),
-              },
-              {
-                label: 'Share of company total',
-                value: formatPercent(data.kpis.companyShare),
-              },
-              {
-                label: '49+ days',
-                value: formatPercent(data.kpis.over45Share, 0),
-                hint: formatMoney0(data.kpis.over45Amount),
-              },
-            ]}
-          />
-
-          <InsightsCard title={`Insights for ${data.base.id}`} insights={data.insights} />
-
-          <div className="card">
-            <h2>Stage distribution</h2>
-            <StageStack stages={data.stages} showAccounts />
+          <div className="sec">
+            <h2>Stage Distribution</h2>
+            <div className="sub">Share of this base&apos;s past-due balance</div>
+            <StageStack stages={data.stages} legendAccounts />
           </div>
 
-          <div className="two">
-            <SegmentBars
-              title="Commercial"
-              overdueAmount={data.bySegment.C.overdueAmount}
-              overdueAccounts={data.bySegment.C.overdueAccounts}
-              stages={data.bySegment.C.stages}
-            />
-            <SegmentBars
-              title="Residential"
-              overdueAmount={data.bySegment.R.overdueAmount}
-              overdueAccounts={data.bySegment.R.overdueAccounts}
-              stages={data.bySegment.R.stages}
-            />
-          </div>
+          {segment === 'all' ? (
+            <div className="sec">
+              <div className="split" style={{ marginTop: 0 }}>
+                <div>
+                  <h3>
+                    Commercial · {formatMoney0(data.bySegment.C.overdueAmount)}
+                    <small>{pluralizeAccounts(data.bySegment.C.overdueAccounts)}</small>
+                  </h3>
+                  <SegmentStageBars stages={data.bySegment.C.stages} />
+                </div>
+                <div>
+                  <h3>
+                    Residential · {formatMoney0(data.bySegment.R.overdueAmount)}
+                    <small>{pluralizeAccounts(data.bySegment.R.overdueAccounts)}</small>
+                  </h3>
+                  <SegmentStageBars stages={data.bySegment.R.stages} />
+                </div>
+              </div>
+            </div>
+          ) : null}
 
           {topAccounts.length > 0 ? (
-            <div className="card">
-              <h2>Largest accounts</h2>
+            <div className="sec">
+              <h2>Largest Accounts</h2>
+              <div className="sub">
+                Top 10 by amount · days outstanding counted from service date to cutoff
+              </div>
               {editing ? (
-                <AccountEditForm
-                  account={editing}
-                  onClose={() => setEditing(null)}
-                />
+                <AccountEditForm account={editing} onClose={() => setEditing(null)} />
               ) : null}
-              <div className="wrap">
-                <table className="data" style={{ minWidth: 780 }}>
+              <div className="tw">
+                <table className="at">
                   <thead>
                     <tr>
-                      <th style={{ textAlign: 'left' }}>Client</th>
+                      <th>Client</th>
                       <th>Type</th>
-                      <th>Amount</th>
-                      <th>Stage</th>
+                      <th className="num">Amount</th>
+                      <th className="num">Days out</th>
                       <th>Status</th>
                       <th>Next action</th>
                       <th>Last contact</th>
@@ -187,55 +147,41 @@ export function BasePage() {
                   </thead>
                   <tbody>
                     {topAccounts.map((a) => {
-                      const stage = data.stages.find((s) => s.id === a.stage);
+                      const days = a.daysPastDue;
                       return (
-                        <tr key={a.id} style={{ cursor: 'default' }}>
-                          <td className="n">
-                            {a.client_name}
+                        <tr key={a.id}>
+                          <td>
+                            <b>{a.client_name}</b>
                             {a.company_name ? (
-                              <small
-                                style={{
-                                  display: 'block',
-                                  fontWeight: 400,
-                                  color: 'var(--mu)',
-                                }}
-                              >
+                              <div className="sub" style={{ fontSize: 12 }}>
                                 {a.company_name}
-                              </small>
+                              </div>
                             ) : null}
                           </td>
                           <td>{accountSegmentLabel(a.segment)}</td>
-                          <td>{formatMoney(a.amount_due)}</td>
+                          <td className="num" style={{ fontWeight: 700 }}>
+                            {formatMoney(a.amount_due)}
+                          </td>
                           <td
-                            style={
-                              stage
-                                ? {
-                                    background: `color-mix(in srgb, ${stage.color} 55%, var(--sf))`,
-                                    color: '#10202c',
-                                  }
-                                : undefined
-                            }
+                            className={`num${days != null && days > 60 ? ' days-critical' : ''}`}
                           >
-                            {stage?.label ?? '—'}
+                            {days ?? '—'}
                           </td>
                           <td>{a.status || '—'}</td>
                           <td>
                             {a.next_action || '—'}
                             {a.next_action_date ? (
-                              <small
-                                style={{
-                                  display: 'block',
-                                  color: 'var(--mu)',
-                                }}
-                              >
+                              <div className="sub" style={{ fontSize: 12 }}>
                                 {a.next_action_date}
-                              </small>
+                              </div>
                             ) : null}
                           </td>
                           <td>{a.last_contacted || 'No record'}</td>
                           <td>
                             <button
                               type="button"
+                              className="btn ghost"
+                              style={{ padding: '6px 12px', fontSize: 12 }}
                               onClick={() => setEditing(a)}
                               aria-label={`Edit ${a.client_name}`}
                             >
@@ -255,44 +201,42 @@ export function BasePage() {
             </div>
           ) : null}
 
-          <div className="card">
-            <h2>Comparison across bases</h2>
+          <div className="sec">
+            <h2>Comparison Across Bases</h2>
+            <div className="sub">Select a base to open it</div>
             {data.ranking.map((row) => {
               const max = data.ranking[0]?.overdueAmount || 1;
               const isCurrent = row.id === data.base.id;
               return (
-                <div
-                  className="row"
+                <Link
                   key={row.id}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => navigate(`/bases/${encodeURIComponent(row.id)}`)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      navigate(`/bases/${encodeURIComponent(row.id)}`);
-                    }
+                  className="bc"
+                  to={`/bases/${encodeURIComponent(row.id)}`}
+                  onClick={(e) => {
+                    if (isCurrent) e.preventDefault();
                   }}
-                  role="link"
-                  tabIndex={0}
+                  style={{ cursor: isCurrent ? 'default' : 'pointer' }}
                 >
-                  <span>{row.id}</span>
                   <span
-                    className="b"
+                    style={
+                      isCurrent ? { color: 'var(--ac)', fontWeight: 800 } : undefined
+                    }
+                  >
+                    {row.name}
+                  </span>
+                  <div
+                    className="mini"
                     style={{
-                      width: `${(row.overdueAmount / max) * 60}%`,
-                      background: isCurrent ? 'var(--accent)' : 'var(--mu)',
-                      opacity: isCurrent ? 1 : 0.35,
+                      width: `${Math.max((row.overdueAmount / max) * 100, 2)}%`,
+                      height: 12,
+                      background: isCurrent ? '#009be5' : 'var(--bd)',
                     }}
                   />
-                  <span className="v">{formatMoney0(row.overdueAmount)}</span>
-                </div>
+                  <b>{formatMoney0(row.overdueAmount)}</b>
+                </Link>
               );
             })}
           </div>
-
-          <TrendsChart
-            title={`Past-due trend · ${data.base.id}`}
-            points={trends?.points ?? []}
-          />
         </>
       ) : null}
     </QueryState>

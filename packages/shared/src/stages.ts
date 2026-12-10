@@ -10,7 +10,7 @@ export type StageDefinition = {
 export type StageWindow = {
   /** Inclusive lower bound of days past due. */
   min: number;
-  /** Inclusive upper bound; null means unbounded (64+). */
+  /** Inclusive upper bound; null means unbounded (61+). */
   max: number | null;
   stage: StageId;
 };
@@ -19,54 +19,55 @@ export type StageWindow = {
 export const STAGES: readonly StageDefinition[] = [
   {
     id: 1,
-    label: '0–14 DPD',
+    label: '1–15 DPD',
     responsibleAction: 'Alejandro contacts the customer',
-    color: '#8FBF8A',
+    color: '#4cc38a',
   },
   {
     id: 2,
-    label: '15–29 DPD',
+    label: '16–30 DPD',
     responsibleAction: 'Alejandro contacts the BM',
-    color: '#F4B26E',
+    color: '#3aa9f0',
   },
   {
     id: 3,
-    label: '30–48 DPD',
+    label: '31–45 DPD',
     responsibleAction: 'BM contacts the customer',
-    color: '#E8923A',
+    color: '#f5b84b',
   },
   {
     id: 4,
-    label: '49–63 DPD',
+    label: '46–60 DPD',
     responsibleAction: 'ROM notified',
-    color: '#E06A6A',
+    color: '#f08a3c',
   },
   {
     id: 5,
-    label: 'Over 63 DPD',
+    label: 'Over 60 DPD',
     responsibleAction: 'Collection review with Kathryn',
-    color: '#C8412A',
+    color: '#d64545',
   },
 ] as const;
 
-/** Default stage windows: 0–14, 15–29, 30–48, 49–63, 64+. */
+/** Default stage windows: 1–15, 16–30, 31–45, 46–60, 61+. */
 export const DEFAULT_STAGE_WINDOWS: readonly StageWindow[] = [
-  { min: 0, max: 14, stage: 1 },
-  { min: 15, max: 29, stage: 2 },
-  { min: 30, max: 48, stage: 3 },
-  { min: 49, max: 63, stage: 4 },
-  { min: 64, max: null, stage: 5 },
+  { min: 1, max: 15, stage: 1 },
+  { min: 16, max: 30, stage: 2 },
+  { min: 31, max: 45, stage: 3 },
+  { min: 46, max: 60, stage: 4 },
+  { min: 61, max: null, stage: 5 },
 ] as const;
 
 /**
  * Map days past due to a stage id.
- * Negative days → not overdue (null). Windows are inclusive on both ends.
+ * Day 0 and negative days → not overdue (null). Stage 1 starts at 1 day.
+ * Windows are inclusive on both ends.
  */
 export function stageFromDays(
   days: number,
   windows: readonly StageWindow[] = DEFAULT_STAGE_WINDOWS,
 ): StageId | null {
-  if (!Number.isFinite(days) || days < 0) {
+  if (!Number.isFinite(days) || days < 1) {
     return null;
   }
   for (const window of windows) {
@@ -80,7 +81,7 @@ export function stageFromDays(
 
 /**
  * Map an Excel "Aging bucket" label to a stage id.
- * Supports the product windows (0–14 … 64+) and common legacy phrasing.
+ * Supports the product windows (1–15 … 61+) and common legacy phrasing.
  */
 export function stageFromAgingLabel(raw: string | null | undefined): StageId | null {
   const s = String(raw ?? '').toLowerCase();
@@ -138,4 +139,11 @@ export function getStage(stageId: StageId): StageDefinition {
     throw new Error(`Unknown stage id: ${stageId}`);
   }
   return stage;
+}
+
+/** Critical delinquency = Stage 5 (61+ / Over 60 DPD). */
+export const CRITICAL_STAGE_ID: StageId = 5;
+
+export function isCriticalStage(stage: StageId | null | undefined): boolean {
+  return stage === CRITICAL_STAGE_ID;
 }

@@ -4,6 +4,7 @@ import type {
   AnalyticsSegment,
   BaseKpis,
   CriticalStageAlert,
+  InsightLine,
   PortfolioKpis,
   SeverityLevel,
   StageBucket,
@@ -17,6 +18,7 @@ export type {
   AnalyticsSegment,
   BaseKpis,
   CriticalStageAlert,
+  InsightLine,
   PortfolioKpis,
   SeverityLevel,
   StageBucket,
@@ -42,7 +44,7 @@ export type DashboardResponse = {
   kpis: PortfolioKpis;
   stages: StageBucket[];
   bases: DashboardBaseRow[];
-  insights: string[];
+  insights: InsightLine[];
 };
 
 export type BasesListResponse = {
@@ -72,7 +74,7 @@ export type BaseAnalyticsResponse = {
     R: { overdueAmount: number; overdueAccounts: number; stages: StageBucket[] };
   };
   ranking: Array<{ id: string; name: string; overdueAmount: number }>;
-  insights: string[];
+  insights: InsightLine[];
 };
 
 export type BaseAccountsResponse = {

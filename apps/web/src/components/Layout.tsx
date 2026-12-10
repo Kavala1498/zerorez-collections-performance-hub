@@ -1,56 +1,105 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { Outlet, useLocation, useParams } from 'react-router-dom';
 import { BASES } from '@zerorez/shared';
+import { useData } from '../data/DataContext';
+import { useSegment } from '../hooks/useSegment';
 import { useTheme } from '../hooks/useTheme';
-import { Sidebar } from './Sidebar';
+import { formatCutoffLong } from '../lib/format';
+import { BackToTop } from './BackToTop';
+import { SegmentToggle } from './SegmentToggle';
+import { TabStrip } from './TabStrip';
 
-function crumbLabel(pathname: string, baseId?: string): string {
-  if (pathname.startsWith('/upload') || pathname.startsWith('/cargar')) return 'Upload data';
-  if (pathname.startsWith('/bases/') && baseId) {
-    return BASES.find((b) => b.id === baseId)?.id ?? baseId;
+function pageMeta(
+  pathname: string,
+  baseId: string | undefined,
+  cutoff: string | null,
+): { title: string; subtitle: string; showSegment: boolean } {
+  if (pathname.startsWith('/upload') || pathname.startsWith('/cargar')) {
+    return {
+      title: 'Upload Data',
+      subtitle: 'Load a new collections workbook',
+      showSegment: false,
+    };
   }
-  return 'Dashboard';
+  if (pathname.startsWith('/bases/') && baseId) {
+    const base = BASES.find((b) => b.id === baseId);
+    const name = base?.name ?? baseId;
+    return {
+      title: name,
+      subtitle: `Base detail · Cutoff ${formatCutoffLong(cutoff)} · Gross basis`,
+      showSegment: true,
+    };
+  }
+  return {
+    title: 'Portfolio Overview',
+    subtitle: `Past-due receivables · Cutoff ${formatCutoffLong(cutoff)} · Gross basis`,
+    showSegment: true,
+  };
 }
 
 export function Layout() {
-  const [open, setOpen] = useState(false);
   const location = useLocation();
   const params = useParams();
   const { resolved, toggle } = useTheme();
-  const crumb = crumbLabel(location.pathname, params.id);
+  const [segment, setSegment] = useSegment();
+  const { state, ready, revision } = useData();
+  void revision;
+
+  const cutoff =
+    ready && state.uploads.length > 0
+      ? [...state.uploads].sort((a, b) => {
+          const byUploaded = b.uploaded_at.localeCompare(a.uploaded_at);
+          if (byUploaded !== 0) return byUploaded;
+          return b.cutoff_date.localeCompare(a.cutoff_date);
+        })[0]?.cutoff_date ?? null
+      : null;
+
+  const baseId = params.id ? decodeURIComponent(params.id) : undefined;
+  const meta = pageMeta(location.pathname, baseId, cutoff);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   return (
-    <div className={`shell${open ? ' open' : ''}`}>
-      <Sidebar onNavigate={() => setOpen(false)} />
-      <div className="content">
-        <header className="topbar">
+    <div className="app-shell">
+      <header className="band">
+        <div className="bw">
           <button
-            id="menu"
             type="button"
-            aria-label="Menu"
-            onClick={() => setOpen((v) => !v)}
+            className="theme-toggle"
+            aria-label="Switch between light and dark mode"
+            onClick={toggle}
           >
-            ☰
+            {resolved === 'dark' ? '☀ Light mode' : '☾ Dark mode'}
           </button>
-          <div className="crumb">
-            Zerorez Collections Performance Hub / <b>{crumb}</b>
+          <div className="brand-row">
+            <b>
+              zerorez<sup>®</sup>
+            </b>
+            <span className="brand-tag">Collections Performance Hub</span>
           </div>
-          <div className="topbar-actions">
-            <button
-              type="button"
-              aria-label={resolved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              onClick={toggle}
-              title={resolved === 'dark' ? 'Light mode' : 'Dark mode'}
-            >
-              {resolved === 'dark' ? 'Light' : 'Dark'}
-            </button>
-            <span className="by2">Developed by Alejandro Torres</span>
+          <div className="hrow">
+            <div>
+              <h1>{meta.title}</h1>
+              <div className="sub">{meta.subtitle}</div>
+            </div>
+            {meta.showSegment ? (
+              <SegmentToggle value={segment} onChange={setSegment} />
+            ) : (
+              <div style={{ visibility: 'hidden' }} aria-hidden="true">
+                <SegmentToggle value={segment} onChange={setSegment} />
+              </div>
+            )}
           </div>
-        </header>
-        <main className="page">
-          <Outlet />
-        </main>
+          <TabStrip />
+        </div>
+      </header>
+      <div className="w">
+        <Outlet />
       </div>
+      <p className="credit">Developed by Alejandro Torres</p>
+      <BackToTop />
     </div>
   );
 }

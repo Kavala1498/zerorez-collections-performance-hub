@@ -1,59 +1,40 @@
 :root {
-  /* Brand / layout (arquitectura §7) */
+  --bg: #eef3f8;
+  --card: #ffffff;
+  --sf: #ffffff;
+  --tx: #1b2b3c;
+  --mu: #62758a;
+  --bd: #e3eaf2;
+  --hd: #0a3c64;
+  --ac: #009be5;
+  --mint: #6fcb9f;
+  --sh: 0 8px 28px rgba(10, 60, 100, 0.09);
+  --serif: 'Nunito Sans', system-ui, sans-serif;
+  --sans: 'Nunito Sans', system-ui, sans-serif;
+
   --brand: #0a3c64;
   --navy: #0a3c64;
-  --sidebar: #0a1626;
-  --accent: #f5c542;
 
-  /* Surfaces (light) */
-  --bg: #f3f6f9;
-  --sf: #ffffff;
-  --tx: #14202b;
-  --mu: #5b6b7a;
-  --bd: #d9e1e8;
-  --hl: #e8f0f7;
+  /* Stage colors (same in both themes) */
+  --s1: #4cc38a;
+  --s2: #3aa9f0;
+  --s3: #f5b84b;
+  --s4: #f08a3c;
+  --s5: #d64545;
 
-  /* Stage colors */
-  --s1: #8fbf8a;
-  --s2: #f4b26e;
-  --s3: #e8923a;
-  --s4: #e06a6a;
-  --s5: #c8412a;
-
-  --sidebar-text: #b9c7d6;
-  --sidebar-muted: #6f8397;
-  --sidebar-hover: #12233a;
-  --sidebar-active: #13263d;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --bg: #0f1720;
-  --sf: #17222d;
-  --tx: #e6edf3;
-  --mu: #92a3b3;
-  --bd: #2a3948;
-  --hl: #1e3347;
-  --s1: #5f9a5a;
-  --s2: #c98a47;
-  --s3: #bd6f22;
-  --s4: #b84d4d;
-  --s5: #a3321e;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #0f1720;
-    --sf: #17222d;
-    --tx: #e6edf3;
-    --mu: #92a3b3;
-    --bd: #2a3948;
-    --hl: #1e3347;
-    --s1: #5f9a5a;
-    --s2: #c98a47;
-    --s3: #bd6f22;
-    --s4: #b84d4d;
-    --s5: #a3321e;
-  }
+  --bg: #0b1b2b;
+  --card: #112a40;
+  --sf: #112a40;
+  --tx: #e6eef6;
+  --mu: #8fa5ba;
+  --bd: #1f3a54;
+  --hd: #e6eef6;
+  --sh: none;
+  color-scheme: dark;
 }

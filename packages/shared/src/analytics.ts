@@ -1,6 +1,6 @@
 import { BASES, resolveBaseId } from './bases.js';
-import { buildInsights } from './insights.js';
-import { STAGES, type StageId } from './stages.js';
+import { buildBaseInsights, buildPortfolioInsights } from './insights.js';
+import { CRITICAL_STAGE_ID, STAGES, type StageId } from './stages.js';
 import { daysBetween, resolveAccountStage } from './uploadMerge.js';
 import type {
   Account,
@@ -16,11 +16,11 @@ export type AnalyticsSegment = 'all' | Segment;
 
 export type SeverityLevel = 'critical' | 'warning' | 'ok';
 
-/** Severity colors aligned with arquitectura + reference sidebar dots. */
+/** Severity colors aligned with redesign stage palette. */
 export const SEVERITY_COLORS: Record<SeverityLevel, string> = {
-  critical: '#C8412A',
-  warning: '#E8923A',
-  ok: '#8FBF8A',
+  critical: '#d64545',
+  warning: '#f08a3c',
+  ok: '#4cc38a',
 };
 
 export type StageBucket = {
@@ -48,10 +48,14 @@ export type PortfolioKpis = {
   overdueAmount: number;
   overdueAccounts: number;
   averagePerAccount: number;
-  /** Stages 4–5 (49+ DPD). Kept as over45* for UI type stability. */
+  /** Stage 5 only (61+ / Over 60 DPD). Field kept as over45* for UI type stability. */
   over45Amount: number;
   over45Share: number;
-  highestBase: { id: string; name: string; amount: number } | null;
+  /** Stage 1 (1–15 DPD) amount. */
+  earlyStageAmount: number;
+  earlyStageShare: number;
+  earlyStageAccounts: number;
+  highestBase: { id: string; name: string; amount: number; share: number } | null;
 };
 
 export type BaseKpis = {
@@ -59,6 +63,7 @@ export type BaseKpis = {
   overdueAccounts: number;
   averagePerAccount: number;
   companyShare: number;
+  /** Stage 5 only (61+ / Over 60 DPD). */
   over45Amount: number;
   over45Share: number;
   rank: number;
@@ -79,7 +84,7 @@ export type TrendPoint = {
   stages: StageBucket[];
 };
 
-/** Account that entered stage 4 or 5 between the previous and latest upload. */
+/** Account that entered critical stage 5 (61+) between the previous and latest upload. */
 export type CriticalStageAlert = {
   accountId: string;
   base: string;
@@ -210,7 +215,9 @@ function summarizeBases(rows: Enriched[]): BaseSummary[] {
     const stages = aggregateStages(forBase);
     const overdueAmount = stages.reduce((s, x) => s + x.amount, 0);
     const overdueAccounts = stages.reduce((s, x) => s + x.accounts, 0);
-    const criticalAmount = stages.filter((s) => s.id >= 4).reduce((s, x) => s + x.amount, 0);
+    const criticalAmount = stages
+      .filter((s) => s.id === CRITICAL_STAGE_ID)
+      .reduce((s, x) => s + x.amount, 0);
     const criticalShare = overdueAmount > 0 ? criticalAmount / overdueAmount : 0;
     const severity = severityFromCriticalShare(criticalShare);
     return {
@@ -231,7 +238,12 @@ function portfolioKpis(rows: Enriched[], bases: BaseSummary[]): PortfolioKpis {
   const stages = aggregateStages(rows);
   const overdueAmount = stages.reduce((s, x) => s + x.amount, 0);
   const overdueAccounts = stages.reduce((s, x) => s + x.accounts, 0);
-  const over45Amount = stages.filter((s) => s.id >= 4).reduce((s, x) => s + x.amount, 0);
+  const over45Amount = stages
+    .filter((s) => s.id === CRITICAL_STAGE_ID)
+    .reduce((s, x) => s + x.amount, 0);
+  const early = stages.find((s) => s.id === 1);
+  const earlyStageAmount = early?.amount ?? 0;
+  const earlyStageAccounts = early?.accounts ?? 0;
   const ranked = [...bases].sort((a, b) => b.overdueAmount - a.overdueAmount);
   const top = ranked[0];
   return {
@@ -240,9 +252,17 @@ function portfolioKpis(rows: Enriched[], bases: BaseSummary[]): PortfolioKpis {
     averagePerAccount: overdueAccounts > 0 ? roundMoney(overdueAmount / overdueAccounts) : 0,
     over45Amount: roundMoney(over45Amount),
     over45Share: overdueAmount > 0 ? roundShare(over45Amount / overdueAmount) : 0,
+    earlyStageAmount: roundMoney(earlyStageAmount),
+    earlyStageShare: overdueAmount > 0 ? roundShare(earlyStageAmount / overdueAmount) : 0,
+    earlyStageAccounts,
     highestBase:
       top && top.overdueAmount > 0
-        ? { id: top.id, name: top.name, amount: top.overdueAmount }
+        ? {
+            id: top.id,
+            name: top.name,
+            amount: top.overdueAmount,
+            share: overdueAmount > 0 ? roundShare(top.overdueAmount / overdueAmount) : 0,
+          }
         : null,
   };
 }
@@ -265,8 +285,10 @@ export function getDashboard(state: PortfolioState, segment: AnalyticsSegment) {
   const stages = aggregateStages(ctx.enriched);
   const byBase = summarizeBases(ctx.enriched);
   const kpis = portfolioKpis(ctx.enriched, byBase);
-  const insights = buildInsights(toInsightAccounts(ctx.enriched), {
-    includeBaseConcentration: true,
+  const insights = buildPortfolioInsights(toInsightAccounts(ctx.enriched), {
+    includeSegmentSplit: segment === 'all',
+    segmentLabel:
+      segment === 'all' ? 'All accounts' : segment === 'C' ? 'Commercial' : 'Residential',
   });
 
   return {
@@ -326,7 +348,9 @@ export function getBaseAnalytics(
   const stages = aggregateStages(forBase);
   const overdueAmount = stages.reduce((s, x) => s + x.amount, 0);
   const overdueAccounts = stages.reduce((s, x) => s + x.accounts, 0);
-  const over45Amount = stages.filter((s) => s.id >= 4).reduce((s, x) => s + x.amount, 0);
+  const over45Amount = stages
+    .filter((s) => s.id === CRITICAL_STAGE_ID)
+    .reduce((s, x) => s + x.amount, 0);
 
   const ranking = [...company].sort((a, b) => b.overdueAmount - a.overdueAmount);
   const rankIndex = ranking.findIndex((b) => b.id === baseId);
@@ -370,7 +394,9 @@ export function getBaseAnalytics(
       name: b.name,
       overdueAmount: b.overdueAmount,
     })),
-    insights: buildInsights(toInsightAccounts(forBase)),
+    insights: buildBaseInsights(toInsightAccounts(forBase), {
+      includeSegmentSplit: segment === 'all',
+    }),
   };
 }
 
@@ -469,7 +495,7 @@ export function getTrends(
 }
 
 /**
- * Accounts that moved into critical stages (4 or 5) between the previous
+ * Accounts that moved into critical stage 5 (61+) between the previous
  * and latest upload cutoffs.
  */
 export function getCriticalStageAlerts(
@@ -513,8 +539,8 @@ export function getCriticalStageAlerts(
     const previousStage = resolveAccountStage(account, previous.cutoff_date, previous.stage_mode);
     const currentStage = resolveAccountStage(account, current.cutoff_date, current.stage_mode);
 
-    if (currentStage == null || currentStage < 4) continue;
-    const wasCritical = previousStage != null && previousStage >= 4;
+    if (currentStage == null || currentStage !== CRITICAL_STAGE_ID) continue;
+    const wasCritical = previousStage === CRITICAL_STAGE_ID;
     if (wasCritical) continue;
 
     alerts.push({

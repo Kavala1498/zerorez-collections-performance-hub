@@ -9,9 +9,11 @@ export {
 export {
   STAGES,
   DEFAULT_STAGE_WINDOWS,
+  CRITICAL_STAGE_ID,
   stageFromDays,
   stageFromAgingLabel,
   getStage,
+  isCriticalStage,
   type StageId,
   type StageDefinition,
   type StageWindow,
@@ -39,7 +41,15 @@ export {
 
 export { normalizeStatus, ALLOWED_STATUSES } from './status.js';
 
-export { buildInsights, type BuildInsightsOptions } from './insights.js';
+export {
+  buildInsights,
+  buildPortfolioInsights,
+  buildBaseInsights,
+  type BuildInsightsOptions,
+  type BuildPortfolioInsightsOptions,
+  type BuildBaseInsightsOptions,
+  type InsightLine,
+} from './insights.js';
 
 export {
   parseWorkbook,

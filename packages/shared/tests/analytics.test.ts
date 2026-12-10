@@ -55,9 +55,9 @@ describe('severityFromCriticalShare', () => {
     expect(severityFromCriticalShare(0.21)).toBe('warning');
     expect(severityFromCriticalShare(0.2)).toBe('ok');
     expect(severityFromCriticalShare(0)).toBe('ok');
-    expect(SEVERITY_COLORS.critical).toBe('#C8412A');
-    expect(SEVERITY_COLORS.warning).toBe('#E8923A');
-    expect(SEVERITY_COLORS.ok).toBe('#8FBF8A');
+    expect(SEVERITY_COLORS.critical).toBe('#d64545');
+    expect(SEVERITY_COLORS.warning).toBe('#f08a3c');
+    expect(SEVERITY_COLORS.ok).toBe('#4cc38a');
   });
 });
 
@@ -71,7 +71,7 @@ describe('daysBetween', () => {
 describe('analytics (pure)', () => {
   it('computes dashboard KPIs, stages, severity, and insights', () => {
     // cutoff 2026-11-18
-    // Dallas C: 15 DPD → stage 2 ($1000); 50 DPD → stage 4 ($4000) → critical share 80%
+    // Dallas C: 15 DPD → stage 1 ($1000); 70 DPD → stage 5 ($4000) → critical share 80%
     // Phoenix R: 20 DPD → stage 2 ($500)
     const state = seed({
       accounts: [
@@ -80,7 +80,7 @@ describe('analytics (pure)', () => {
           base: 'Dallas',
           segment: 'C',
           client_name: 'Big Co',
-          service_date: '2026-09-29', // 50 days
+          service_date: '2026-09-09', // 70 days → stage 5 critical
           amount_due: 4000,
           status: 'Escalated',
         }),
@@ -89,7 +89,7 @@ describe('analytics (pure)', () => {
           base: 'Dallas',
           segment: 'C',
           client_name: 'Small Co',
-          service_date: '2026-11-03', // 15 days → stage 2
+          service_date: '2026-11-03', // 15 days → stage 1
           amount_due: 1000,
         }),
         account({
@@ -97,7 +97,7 @@ describe('analytics (pure)', () => {
           base: 'Phoenix',
           segment: 'R',
           client_name: 'Home Owner',
-          service_date: '2026-10-29', // 20 days
+          service_date: '2026-10-29', // 20 days → stage 2
           amount_due: 500,
           paid_amount: 50,
         }),
@@ -118,10 +118,13 @@ describe('analytics (pure)', () => {
     expect(dash.kpis.overdueAmount).toBe(5500);
     expect(dash.kpis.overdueAccounts).toBe(3);
     expect(dash.kpis.over45Amount).toBe(4000);
+    expect(dash.kpis.earlyStageAmount).toBe(1000);
     expect(dash.kpis.highestBase?.id).toBe('Dallas');
-    expect(dash.stages.find((s) => s.id === 2)?.accounts).toBe(2);
-    expect(dash.stages.find((s) => s.id === 4)?.amount).toBe(4000);
+    expect(dash.stages.find((s) => s.id === 1)?.accounts).toBe(1);
+    expect(dash.stages.find((s) => s.id === 2)?.accounts).toBe(1);
+    expect(dash.stages.find((s) => s.id === 5)?.amount).toBe(4000);
     expect(dash.insights.length).toBeGreaterThan(0);
+    expect(dash.insights[0]?.emphasize).toBeTruthy();
 
     const dallas = dash.bases.find((b) => b.id === 'Dallas');
     expect(dallas?.severity).toBe('critical');

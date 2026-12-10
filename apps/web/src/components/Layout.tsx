@@ -77,7 +77,10 @@ export function Layout() {
             <b>
               zerorez<sup>®</sup>
             </b>
-            <span className="brand-tag">Collections Performance Hub</span>
+            <div className="brand-meta">
+              <span className="brand-tag">Collections Performance Hub</span>
+              <span className="brand-by">Developed by Alejandro Torres</span>
+            </div>
           </div>
           <div className="hrow">
             <div>
@@ -98,7 +101,6 @@ export function Layout() {
       <div className="w">
         <Outlet />
       </div>
-      <p className="credit">Developed by Alejandro Torres</p>
       <BackToTop />
     </div>
   );
